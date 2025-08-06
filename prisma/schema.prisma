@@ -1,0 +1,113 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+    provider = "prisma-client-js"
+}
+
+datasource db {
+    provider = "postgresql"
+    // NOTE: When using mysql or sqlserver, uncomment the @db.Text annotations in model Account below
+    // Further reading:
+    // https://next-auth.js.org/adapters/prisma#create-the-prisma-schema
+    // https://www.prisma.io/docs/reference/api-reference/prisma-schema-reference#string
+    url      = env("DATABASE_URL")
+}
+
+model Post {
+    id        Int      @id @default(autoincrement())
+    name      String
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
+
+    createdBy   User   @relation(fields: [createdById], references: [id])
+    createdById String
+
+    @@index([name])
+}
+
+// User model for Firebase Auth integration
+model User {
+    id          String    @id // This will be the Firebase UID
+    email       String?   @unique
+    name        String?
+    photoUrl    String?
+    createdAt   DateTime  @default(now())
+    updatedAt   DateTime  @updatedAt
+    
+    // Relations
+    posts       Post[]
+    sites       Site[]
+    alerts      Alert[]
+    notificationSettings NotificationSettings?
+}
+
+// Uptime Monitoring Models
+model Site {
+    id          String   @id @default(cuid())
+    name        String
+    url         String
+    isActive    Boolean  @default(true)
+    checkInterval Int    @default(5) // minutes
+    timeout     Int      @default(30) // seconds
+    expectedStatus Int   @default(200)
+    createdAt   DateTime @default(now())
+    updatedAt   DateTime @updatedAt
+    
+    // Relations
+    createdBy   User     @relation(fields: [createdById], references: [id])
+    createdById String
+    checks      Check[]
+    alerts      Alert[]
+
+    @@index([createdById])
+    @@index([isActive])
+}
+
+model Check {
+    id          String   @id @default(cuid())
+    status      String   // "up", "down", "error"
+    responseTime Int?    // milliseconds
+    statusCode  Int?
+    errorMessage String?
+    checkedAt   DateTime @default(now())
+    
+    // Relations
+    site        Site     @relation(fields: [siteId], references: [id], onDelete: Cascade)
+    siteId      String
+
+    @@index([siteId])
+    @@index([checkedAt])
+    @@index([status])
+}
+
+model Alert {
+    id          String   @id @default(cuid())
+    type        String   // "email", "notification"
+    status      String   // "sent", "failed", "pending"
+    message     String
+    sentAt      DateTime @default(now())
+    
+    // Relations
+    site        Site     @relation(fields: [siteId], references: [id], onDelete: Cascade)
+    siteId      String
+    user        User     @relation(fields: [userId], references: [id])
+    userId      String
+
+    @@index([siteId])
+    @@index([userId])
+    @@index([sentAt])
+}
+
+model NotificationSettings {
+    id            String  @id @default(cuid())
+    emailEnabled  Boolean @default(true)
+    email         String?
+    webhookUrl    String?
+    
+    // Relations
+    user          User    @relation(fields: [userId], references: [id])
+    userId        String  @unique
+
+    @@index([userId])
+}
